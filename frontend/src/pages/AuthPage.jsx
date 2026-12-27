@@ -5,12 +5,6 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { LocationAutocomplete } from '../components/LocationAutocomplete';
 
-const DEV_ACCOUNTS = [
-  { label: 'Rider', mobile: '9876543210', pass: 'Customer@123' },
-  { label: 'Driver', mobile: '9123456780', pass: 'Driver@123' },
-  { label: 'Admin', mobile: '9000000001', pass: 'Admin@123' },
-];
-
 export function AuthPage({ initialMode = 'login' }) {
   const [mode, setMode] = useState(initialMode);
   const [regRole, setRegRole] = useState('CUSTOMER');
@@ -203,7 +197,7 @@ export function AuthPage({ initialMode = 'login' }) {
                     type="tel"
                     inputMode="numeric"
                     className="input"
-                    placeholder="9876543210"
+                    placeholder="10-digit mobile number"
                     value={loginMobile}
                     onChange={(e) => setLoginMobile(e.target.value)}
                     required
@@ -251,30 +245,6 @@ export function AuthPage({ initialMode = 'login' }) {
                   Create an account
                 </Link>
               </p>
-
-              {import.meta.env.DEV && (
-                <div className="dev-helper">
-                  <div className="text-xs text-muted" style={{ fontWeight: 600 }}>
-                    Local dev profile quick-fill (requires seeded dev backend)
-                  </div>
-                  <div className="dev-helper-btns">
-                    {DEV_ACCOUNTS.map((acc) => (
-                      <button
-                        key={acc.label}
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setLoginMobile(acc.mobile);
-                          setLoginPassword(acc.pass);
-                          setError('');
-                        }}
-                      >
-                        {acc.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </form>
           ) : (
             <div>

@@ -23,6 +23,7 @@ A full-stack electric ride-booking platform built on **Java 17+ / Spring Boot 4.
 | [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | Full REST API contract, roles, payloads, statuses, and error codes |
 | [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) | React/Vite architecture, design system, routing, and map/QR details |
 | [SETUP_AND_INSTALLATION.md](SETUP_AND_INSTALLATION.md) | Local dev setup, environment variables, Supabase/PostgreSQL deployment |
+| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | Production deployment guide for Neon PostgreSQL, Render Docker backend, and Vercel SPA |
 | [TESTING_REPORT.md](TESTING_REPORT.md) | Automated backend test results, frontend build/lint, and browser E2E QA report |
 
 ---

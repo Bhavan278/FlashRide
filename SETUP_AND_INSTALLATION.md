@@ -41,13 +41,13 @@ The `dev` profile uses a persistent file-based H2 database in PostgreSQL compati
 ### Backend
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
+mvn -Pdev spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-Or build and run the JAR:
+Or build and run the local dev JAR (note `-Pdev` includes H2; default production build excludes H2):
 
 ```bash
-mvn -DskipTests package
+mvn -Pdev -DskipTests package
 java -jar target/FlashRide-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
 ```
 
