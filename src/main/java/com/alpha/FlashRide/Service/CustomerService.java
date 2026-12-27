@@ -1,25 +1,24 @@
 package com.alpha.FlashRide.Service;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.alpha.FlashRide.ResponseStructure;
 import com.alpha.FlashRide.DTO.AvailableVehiclesDTO;
-import com.alpha.FlashRide.DTO.CustomerActiveBookingDTO;
+import com.alpha.FlashRide.DTO.BookingResponseDTO;
 import com.alpha.FlashRide.DTO.CustomerCancelBookingResponseDTO;
 import com.alpha.FlashRide.DTO.RegisterCustomerDTO;
+import com.alpha.FlashRide.DTO.UpdateCustomerProfileDTO;
 import com.alpha.FlashRide.DTO.VehicleDetailsDTO;
 import com.alpha.FlashRide.Repository.BookingRepository;
 import com.alpha.FlashRide.Repository.CustomerRepository;
@@ -29,15 +28,20 @@ import com.alpha.FlashRide.entity.Booking;
 import com.alpha.FlashRide.entity.Customer;
 import com.alpha.FlashRide.entity.Userr;
 import com.alpha.FlashRide.entity.Vehicle;
-import com.alpha.FlashRide.exception.CoordinatesNotFoundException;
+import com.alpha.FlashRide.exception.BookingConflictException;
+import com.alpha.FlashRide.exception.BookingNotFoundException;
 import com.alpha.FlashRide.exception.CustomerNotFoundException;
-import com.alpha.FlashRide.exception.DistanceCalculationFailedException;
 import com.alpha.FlashRide.exception.InvalidLocationException;
-
-import jakarta.transaction.Transactional;
+import com.alpha.FlashRide.exception.MobileAlreadyRegisteredException;
+import com.alpha.FlashRide.exception.NoCurrentBookingException;
+import com.alpha.FlashRide.exception.UnauthorizedActionException;
 
 @Service
 public class CustomerService {
+
+	private static final Logger log = LoggerFactory.getLogger(CustomerService.class);
+	private static final Set<String> ACTIVE_STATUSES = Set.of("BOOKED", "ACCEPTED", "IN_PROGRESS", "PENDING");
+	public static final int MINIMUM_FARE = 30;
 
 	@Autowired
 	private CustomerRepository customerRepo;
@@ -49,205 +53,132 @@ public class CustomerService {
 	private BookingRepository bookingRepo;
 
 	@Autowired
-	private LocationService ls;
+	private LocationService locationService;
 
-	@Autowired
-	private RestTemplate restTemplate;
-
-	@Value("${locationiq.api.key}")
-	private String apiKey;
-
-	@Value("${distancematrix.api.key}")
-	private String distanceMatrixApiKey;
-	
 	@Autowired
 	private UserrRepo userrRepo;
-	
-	@Autowired
-    private BCryptPasswordEncoder passwordEncoder;
 
-//========separate method to get city from latitude ,longitude========
+	@Autowired
+	private PasswordEncoder passwordEncoder;
 
 	public String getCityFromCoordinates(String lat, String lon) {
-		try {
-			String url = "https://us1.locationiq.com/v1/reverse?key=" + apiKey + "&lat=" + lat + "&lon=" + lon
-					+ "&format=json";
-
-			Map response = restTemplate.getForObject(url, Map.class);
-			Map address = (Map) response.get("address");
-
-			if (address.containsKey("city"))
-				return address.get("city").toString();
-
-			if (address.containsKey("town"))
-				return address.get("town").toString();
-
-			if (address.containsKey("village"))
-				return address.get("village").toString();
-
-			return "Unknown";
-		} catch (Exception e) {
-			return "Unknown";
-		}
+		return locationService.getCityFromCoordinates(lat, lon);
 	}
 
-	// ====separate method to validate the destination, if coordinates fetches then
-	// it is correct destination
-	private void validateDestination(String destination) {
-
-		if (destination == null || destination.isBlank()) {
-			throw new InvalidLocationException();
-		}
-
-		String url = "https://us1.locationiq.com/v1/search.php?key=" + apiKey + "&format=json&q="
-				+ URLEncoder.encode(destination, StandardCharsets.UTF_8);
-
-		Object obj = restTemplate.getForObject(url, Object.class);
-
-		// Response should be a list
-		if (!(obj instanceof List<?> list)) {
-			throw new InvalidLocationException();
-		}
-
-		if (list.isEmpty()) {
-			throw new InvalidLocationException();
-		}
-
-		// First element should be a map
-		Object first = list.get(0);
-		if (!(first instanceof Map<?, ?> map)) {
-			throw new InvalidLocationException();
-		}
-
-		if (!map.containsKey("lat") || !map.containsKey("lon")) {
-			throw new InvalidLocationException();
-		}
-
-		String lat = map.get("lat").toString();
-		String lon = map.get("lon").toString();
-
-		if (!isNumber(lat) || !isNumber(lon)) {
-			throw new InvalidLocationException();
-		}
-	}
-
-	private boolean isNumber(String s) {
-		if (s == null || s.isBlank())
-			return false;
-
-		for (char c : s.toCharArray()) {
-			if (!Character.isDigit(c) && c != '.' && c != '-') {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	// =============================================================
+	@Transactional
 	public ResponseStructure<String> saveCustomer(RegisterCustomerDTO dto) {
+		if (userrRepo.existsByMobno(dto.getMobileNo()) || customerRepo.existsByMobileNo(dto.getMobileNo())) {
+			throw new MobileAlreadyRegisteredException();
+		}
 
-		String city = getCityFromCoordinates(dto.getLatitude(), dto.getLongitude());
-
-		Customer c = new Customer();
-		c.setName(dto.getName());
-		c.setEmailId(dto.getEmailId());
-		c.setAge(dto.getAge());
-		c.setGender(dto.getGender());
-		c.setMobileNo(dto.getMobileNo());
-		c.setCurrentLoc(city);
-		// booking list remains empty
+		String city = (dto.getCity() != null && !dto.getCity().isBlank())
+				? dto.getCity().trim()
+				: getCityFromCoordinates(dto.getLatitude(), dto.getLongitude());
 
 		Userr user = new Userr();
 		user.setMobno(dto.getMobileNo());
 		user.setPassword(passwordEncoder.encode(dto.getPassword()));
-
 		user.setRole("CUSTOMER");
-		
-		c.setUserr(user);
-		
 		userrRepo.save(user);
+
+		Customer c = new Customer();
+		c.setName(dto.getName().trim());
+		c.setEmailId(dto.getEmailId().trim());
+		c.setAge(dto.getAge());
+		c.setGender(dto.getGender().trim());
+		c.setMobileNo(dto.getMobileNo());
+		c.setCurrentLoc(city);
+		c.setBookingflag(false);
+		c.setUserr(user);
 		customerRepo.save(c);
 
-		ResponseStructure<String> rs = new ResponseStructure<>();
-		rs.setStatuscode(HttpStatus.OK.value());
-		rs.setMessage("Customer registered successfully");
-		rs.setData("Saved");
-		return rs;
+		log.info("Registered new customer id={} city={}", c.getId(), city);
+		return new ResponseStructure<>(HttpStatus.CREATED.value(), "Customer registered successfully", "SUCCESS");
 	}
-
-	// ===========================================================
 
 	@Transactional
 	public ResponseStructure<String> deletecustomer(long mobileNo) {
-
 		Customer c = customerRepo.findByMobileNo(mobileNo).orElseThrow(CustomerNotFoundException::new);
 
-		customerRepo.delete(c);
-
-		ResponseStructure<String> rs = new ResponseStructure<>();
-		rs.setStatuscode(HttpStatus.OK.value());
-		rs.setMessage("Customer deleted");
-		rs.setData("Deleted");
-		return rs;
-	}
-//=========================================================================
-
-	public ResponseStructure<Customer> findCustomer(long mobileNo) {
-
-		Customer c = customerRepo.findByMobileNo(mobileNo).orElseThrow(CustomerNotFoundException::new);
-
-		ResponseStructure<Customer> rs = new ResponseStructure<>();
-		rs.setStatuscode(HttpStatus.OK.value());
-		rs.setMessage("Customer found");
-		rs.setData(c);
-		return rs;
-	}
-
-//==========================================================================
-	public ResponseStructure<AvailableVehiclesDTO> getAvailableVehicles(long mobileNumber, String destinationLocation) {
-
-		ResponseStructure<AvailableVehiclesDTO> structure = new ResponseStructure<>();
-
-		// Fetch customer
-		Customer customer = customerRepo.findByMobileNo(mobileNumber)
-				.orElseThrow(() -> new CustomerNotFoundException());
-
-		String sourceLocation = customer.getCurrentLoc();
-		if (sourceLocation == null || sourceLocation.isBlank() || sourceLocation == destinationLocation
-				|| destinationLocation == null || destinationLocation.isBlank()) {
-
-			throw new InvalidLocationException();
+		List<Booking> bookings = bookingRepo.findByCustomerMobileNo(mobileNo);
+		boolean hasActive = bookings.stream()
+				.anyMatch(b -> b.getBookingStatus() != null && ACTIVE_STATUSES.contains(b.getBookingStatus().toUpperCase()));
+		if (hasActive) {
+			throw new BookingConflictException("Cancel or complete your active ride before deleting your account.");
+		}
+		if (!bookings.isEmpty()) {
+			throw new BookingConflictException(
+					"Accounts with past ride history cannot be permanently deleted to preserve billing records.");
 		}
 
-		Map<String, Double> sourceCoords = getCoordinatesSafe(sourceLocation);
-		Map<String, Double> destCoords = getCoordinatesSafe(destinationLocation);
+		Userr userr = c.getUserr();
+		customerRepo.delete(c);
+		if (userr != null) {
+			userrRepo.delete(userr);
+		}
+		return new ResponseStructure<>(HttpStatus.OK.value(), "Customer account deleted", "Deleted");
+	}
 
-		if (destCoords == null || !destCoords.containsKey("lat") || !destCoords.containsKey("lon"))
-			throw new InvalidLocationException();
+	public ResponseStructure<Customer> findCustomer(long mobileNo) {
+		Customer c = customerRepo.findByMobileNo(mobileNo).orElseThrow(CustomerNotFoundException::new);
+		return new ResponseStructure<>(HttpStatus.OK.value(), "Customer found", c);
+	}
 
-		double slat = sourceCoords.get("lat");
-		double slon = sourceCoords.get("lon");
-		double dlat = destCoords.get("lat");
-		double dlon = destCoords.get("lon");
+	@Transactional
+	public ResponseStructure<Customer> updateProfile(long mobileNo, UpdateCustomerProfileDTO dto) {
+		Customer c = customerRepo.findByMobileNo(mobileNo).orElseThrow(CustomerNotFoundException::new);
+		c.setName(dto.getName().trim());
+		c.setAge(dto.getAge());
+		c.setGender(dto.getGender().trim());
+		c.setEmailId(dto.getEmailId().trim());
+		c.setCurrentLoc(dto.getCurrentLoc().trim());
+		customerRepo.save(c);
+		return new ResponseStructure<>(HttpStatus.OK.value(), "Profile updated successfully", c);
+	}
 
-		Map<String, Object> distMap = getDistanceSafe(slat, slon, dlat, dlon);
+	public ResponseStructure<AvailableVehiclesDTO> getAvailableVehicles(long mobileNumber, String sourceOverride,
+			String destinationLocation) {
+		Customer customer = customerRepo.findByMobileNo(mobileNumber)
+				.orElseThrow(CustomerNotFoundException::new);
 
-		double distanceMeters = (double) distMap.get("distance");
-		double durationSeconds = (double) distMap.get("time");
+		String sourceLocation = (sourceOverride != null && !sourceOverride.isBlank())
+				? sourceOverride.trim()
+				: (customer.getCurrentLoc() == null ? "" : customer.getCurrentLoc().trim());
 
-		double distanceKm = distanceMeters / 1000.0;
-		double durationMinutes = durationSeconds / 60.0;
-		double avgSpeed = (distanceKm / (durationMinutes / 60.0));
+		String destination = destinationLocation == null ? "" : destinationLocation.trim();
 
-		List<Vehicle> vehicles = vehicleRepo.findVehiclesByCity(sourceLocation, "Available");
+		if (sourceLocation.isBlank() || destination.isBlank()) {
+			throw new InvalidLocationException("Pickup and destination locations are required");
+		}
+		if (sourceLocation.equalsIgnoreCase(destination)) {
+			throw new InvalidLocationException("Pickup and destination must be different locations");
+		}
+
+		LocationService.GeoPoint sourceCoords = locationService.getCoordinatesSafe(sourceLocation);
+		LocationService.GeoPoint destCoords = locationService.getCoordinatesSafe(destination);
+		LocationService.DistanceResult dist = locationService.getDistanceSafe(
+				sourceCoords.lat(), sourceCoords.lon(), destCoords.lat(), destCoords.lon());
+
+		double distanceKm = dist.distanceKm();
+		double durationMinutes = Math.max(1.0, dist.durationMinutes());
+
+		String searchCity = sourceCoords.city() != null && !sourceCoords.city().isBlank()
+				? sourceCoords.city()
+				: locationService.extractCityMatch(sourceLocation);
+
+		List<Vehicle> vehicles = vehicleRepo.findVehiclesByCity(searchCity, "AVAILABLE");
+		// If user entered a specific city with zero vehicles, also check customer's city substring safely
+		if (vehicles.isEmpty() && !searchCity.equalsIgnoreCase(sourceLocation)) {
+			vehicles = vehicleRepo.findVehiclesByCity(sourceLocation, "AVAILABLE");
+		}
 
 		List<VehicleDetailsDTO> dtoList = new ArrayList<>();
 		for (Vehicle v : vehicles) {
-
-			int fare = (int) (distanceKm * v.getPricePerKM());
-			int estTime = (int) durationMinutes;
-			double actualSpeed = (distanceKm / (durationMinutes / 60.0));
-			v.setAvgSpeed(actualSpeed);
+			double vehicleSpeed = v.getAvgSpeed() > 5 ? v.getAvgSpeed() : 28.0;
+			int estTime = Math.max(2, (int) Math.round(
+					dist.estimated() ? (distanceKm / vehicleSpeed) * 60.0 : durationMinutes));
+			int fare = Math.max(MINIMUM_FARE, (int) Math.round(distanceKm * Math.max(1, v.getPricePerKM())));
+			double actualSpeed = estTime > 0 ? Math.round((distanceKm / (estTime / 60.0)) * 10.0) / 10.0 : vehicleSpeed;
 
 			VehicleDetailsDTO dto = new VehicleDetailsDTO();
 			dto.setV(v);
@@ -260,139 +191,101 @@ public class CustomerService {
 		AvailableVehiclesDTO available = new AvailableVehiclesDTO();
 		available.setAvailableVehicles(dtoList);
 		available.setSourceLocation(sourceLocation);
-		available.setDestination(destinationLocation);
+		available.setDestination(destination);
 		available.setDistance(distanceKm);
+		available.setDurationMinutes((int) Math.round(durationMinutes));
+		available.setSourceLat(sourceCoords.lat());
+		available.setSourceLon(sourceCoords.lon());
+		available.setDestLat(destCoords.lat());
+		available.setDestLon(destCoords.lon());
+		available.setEstimatedDistance(dist.estimated());
 		available.setC(customer);
 
-		structure.setMessage("Available vehicles fetched successfully");
-		structure.setStatuscode(HttpStatus.OK.value());
-		structure.setData(available);
-
-		return structure;
+		String msg = dtoList.isEmpty()
+				? "No available vehicles found in " + searchCity + " right now"
+				: "Available vehicles fetched successfully";
+		return new ResponseStructure<>(HttpStatus.OK.value(), msg, available);
 	}
 
-//===================to get coordinates from place==============
-	private Map<String, Double> getCoordinatesSafe(String place) {
-
-		List<Map<String, Object>> res = Optional
-				.ofNullable(restTemplate.getForObject("https://us1.locationiq.com/v1/search.php?key=" + apiKey
-						+ "&format=json&q=" + URLEncoder.encode(place, StandardCharsets.UTF_8), List.class))
-				.orElseThrow(() -> new CoordinatesNotFoundException("No response from coordinates API"));
-
-		Map<String, Object> loc = res.stream().findFirst()
-				.orElseThrow(() -> new CoordinatesNotFoundException("Invalid place: " + place));
-
-		Double lat = Optional.ofNullable(loc.get("lat")).map(Object::toString).map(Double::parseDouble)
-				.orElseThrow(() -> new CoordinatesNotFoundException("Latitude missing for: " + place));
-
-		Double lon = Optional.ofNullable(loc.get("lon")).map(Object::toString).map(Double::parseDouble)
-				.orElseThrow(() -> new CoordinatesNotFoundException("Longitude missing for: " + place));
-
-		return Map.of("lat", lat, "lon", lon);
-	}
-
-	// to get distance from source and destination
-	private Map<String, Object> getDistanceSafe(double slat, double slon, double dlat, double dlon) {
-
-		String url = "https://api-v2.distancematrix.ai/maps/api/distancematrix/json" + "?origins=" + slat + "," + slon
-				+ "&destinations=" + dlat + "," + dlon + "&key=" + distanceMatrixApiKey;
-
-		Map<String, Object> response = Optional.ofNullable(restTemplate.getForObject(url, Map.class))
-				.orElseThrow(() -> new DistanceCalculationFailedException("No response from distance matrix API"));
-
-		List<Map<String, Object>> rows = Optional.ofNullable((List<Map<String, Object>>) response.get("rows"))
-				.orElseThrow(() -> new DistanceCalculationFailedException("Rows missing in distance API"));
-
-		Map<String, Object> row0 = rows.stream().findFirst()
-				.orElseThrow(() -> new DistanceCalculationFailedException("No rows available"));
-
-		List<Map<String, Object>> elements = Optional.ofNullable((List<Map<String, Object>>) row0.get("elements"))
-				.orElseThrow(() -> new DistanceCalculationFailedException("Elements missing in distance API"));
-
-		Map<String, Object> elem0 = elements.stream().findFirst()
-				.orElseThrow(() -> new DistanceCalculationFailedException("No elements available"));
-
-		Map<String, Object> dist = Optional.ofNullable((Map<String, Object>) elem0.get("distance"))
-				.orElseThrow(() -> new DistanceCalculationFailedException("Distance value missing"));
-
-		Map<String, Object> dur = Optional.ofNullable((Map<String, Object>) elem0.get("duration"))
-				.orElseThrow(() -> new DistanceCalculationFailedException("Time value missing"));
-
-		return Map.of("distance", Double.parseDouble(dist.get("value").toString()), "time",
-				Double.parseDouble(dur.get("value").toString()));
-	}
-
-//============= customer active booking=========
-	public ResponseEntity<ResponseStructure<CustomerActiveBookingDTO>> CustomerSeeActiveBooking(long mobileNo) {
-
+	@Transactional(readOnly = true)
+	public ResponseEntity<ResponseStructure<BookingResponseDTO>> getActiveBooking(long mobileNo) {
 		Customer customer = customerRepo.findByMobileNo(mobileNo)
-				.orElseThrow(() -> new RuntimeException("Customer not found"));
+				.orElseThrow(CustomerNotFoundException::new);
+		List<Booking> active = bookingRepo.findActiveBookingsByCustomerMobile(customer.getMobileNo());
+		if (active.isEmpty()) {
+			throw new NoCurrentBookingException("You do not have an active ride right now");
+		}
+		BookingResponseDTO dto = BookingResponseDTO.from(active.get(0));
+		ResponseStructure<BookingResponseDTO> rs = new ResponseStructure<>(HttpStatus.OK.value(),
+				"Active booking fetched successfully", dto);
+		return ResponseEntity.ok(rs);
+	}
 
-		customer.setBookingflag(true);
-		customerRepo.save(customer);
+	@Transactional(readOnly = true)
+	public ResponseStructure<List<BookingResponseDTO>> getCustomerBookings(long mobileNo) {
+		if (!customerRepo.existsByMobileNo(mobileNo)) {
+			throw new CustomerNotFoundException();
+		}
+		List<BookingResponseDTO> list = bookingRepo.findByCustomerMobileNoOrderByIdDesc(mobileNo)
+				.stream()
+				.map(BookingResponseDTO::from)
+				.toList();
+		return new ResponseStructure<>(HttpStatus.OK.value(), "Booking history fetched successfully", list);
+	}
 
-		Booking booking = bookingRepo.findActiveBookingByCustomerId(customer.getMobileNo());
+	@Transactional
+	public CustomerCancelBookingResponseDTO cancelBookingByCustomerMobile(long mobileNo, int bookingId) {
+		Customer customer = customerRepo.findByMobileNo(mobileNo).orElseThrow(CustomerNotFoundException::new);
+		return cancelBookingInternal(customer, bookingId);
+	}
 
-		if (booking == null) {
-			customer.setBookingflag(false);
-			customerRepo.save(customer);
-			throw new RuntimeException("No current booking found");
+	@Transactional
+	public CustomerCancelBookingResponseDTO cancelBookingByCustomer(int custId, int bookingId) {
+		Customer customer = customerRepo.findById(custId).orElseThrow(CustomerNotFoundException::new);
+		return cancelBookingInternal(customer, bookingId);
+	}
+
+	private CustomerCancelBookingResponseDTO cancelBookingInternal(Customer customer, int bookingId) {
+		Booking booking = bookingRepo.findById(bookingId)
+				.orElseThrow(() -> new BookingNotFoundException("Booking not found"));
+
+		if (booking.getCustomer() == null || booking.getCustomer().getId() != customer.getId()) {
+			throw new UnauthorizedActionException("You can only cancel your own booking");
 		}
 
-		CustomerActiveBookingDTO customerActiveBookingDTO = new CustomerActiveBookingDTO();
-		customerActiveBookingDTO.setCustomername(customer.getName());
-		customerActiveBookingDTO.setCustomerMobile(customer.getMobileNo());
-		customerActiveBookingDTO.setBooking(booking);
-		customerActiveBookingDTO.setCurrentLocation(booking.getVehicle().getCurrentCity());
-
-		boolean isBooked = booking.getBookingStatus() != null
-				&& booking.getBookingStatus().trim().equalsIgnoreCase("booked");
-		customer.setBookingflag(isBooked);
-		customerRepo.save(customer);
-
-		// Response
-		ResponseStructure<CustomerActiveBookingDTO> rs = new ResponseStructure<>();
-		rs.setStatuscode(HttpStatus.OK.value());
-		rs.setMessage("Active Booking fetched successfully");
-		rs.setData(customerActiveBookingDTO);
-
-		return new ResponseEntity<>(rs, HttpStatus.OK);
-	}
-
-//--------------------------------------------------------------------------------
-	public CustomerCancelBookingResponseDTO cancelBookingByCustomer(int custId, int bookingId) {
-
-		// Fetch customer
-		Customer customer = customerRepo.findById(custId).orElseThrow(() -> new RuntimeException("Customer not found"));
-
-		// Fetch booking
-		Booking booking = bookingRepo.findById(bookingId).orElseThrow(() -> new RuntimeException("Booking not found"));
+		String status = booking.getBookingStatus() == null ? "" : booking.getBookingStatus().toUpperCase();
+		if (!ACTIVE_STATUSES.contains(status)) {
+			throw new BookingConflictException("This booking cannot be cancelled in its current status: " + status);
+		}
 
 		int penaltyCount = customer.getPenaltyCount();
 		int fare = booking.getFare();
 		int penaltyAmount = 0;
-
-		// Apply penalty based on previous cancellations
 		if (penaltyCount == 1) {
-			penaltyAmount = (fare * 10) / 100; // 10% penalty
+			penaltyAmount = (fare * 10) / 100;
 		} else if (penaltyCount >= 2) {
-			penaltyAmount = (fare * 20) / 100; // 20% penalty
+			penaltyAmount = (fare * 20) / 100;
 		}
 
-		// Update booking status
-		booking.setBookingStatus("cancelledByCustomer");
-
-		// Increment penalty count for future bookings
-		customer.setPenaltyCount(penaltyCount + 1);
-
-		// Save both entities
+		booking.setBookingStatus("CANCELLED_BY_CUSTOMER");
+		booking.setPenaltyAmount(penaltyAmount);
 		bookingRepo.save(booking);
+
+		customer.setPenaltyCount(penaltyCount + 1);
+		customer.setBookingflag(false);
 		customerRepo.save(customer);
 
-		// Prepare message
-		String message = (penaltyAmount == 0) ? "Booking cancelled successfully. No penalty applied."
-				: "Booking cancelled successfully. Penalty applied: ₹" + penaltyAmount;
+		Vehicle vehicle = booking.getVehicle();
+		if (vehicle != null) {
+			vehicle.setAvailableStatus("AVAILABLE");
+			vehicleRepo.save(vehicle);
+		}
 
-		return new CustomerCancelBookingResponseDTO(message, "CANCELLED", penaltyAmount);
+		log.info("Customer {} cancelled booking {} (penalty=INR {})", customer.getId(), bookingId, penaltyAmount);
+		String message = (penaltyAmount == 0)
+				? "Booking cancelled successfully. No penalty applied."
+				: "Booking cancelled successfully. Cancellation penalty applied: ₹" + penaltyAmount;
+
+		return new CustomerCancelBookingResponseDTO(message, "CANCELLED_BY_CUSTOMER", penaltyAmount);
 	}
 }

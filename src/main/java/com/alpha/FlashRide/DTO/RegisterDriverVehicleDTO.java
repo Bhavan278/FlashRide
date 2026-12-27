@@ -1,162 +1,203 @@
 package com.alpha.FlashRide.DTO;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class RegisterDriverVehicleDTO {
 
-    private Long licenseNo;
-    private String upiID;
-    private String driverName;
-    private Integer age;
-    private long mobileNo;
-    private String gender;
-    private String mailId;
-    
-    private String vehicleName;
-    private String vehicleNo;
-    private String vehicleType;
-    private String model;
-    private Integer vehicleCapacity;
-    private String latitude;
-    private String longitude;
-    private Integer pricePerKM;
-    private int averageSpeed;
-    
-    private String password;
+	@NotNull(message = "License number is required")
+	private Long licenseNo;
 
+	@NotBlank(message = "UPI ID is required")
+	private String upiID;
 
-    public RegisterDriverVehicleDTO() {
-        super();
-    }
+	@NotBlank(message = "Driver name is required")
+	@Size(min = 2, max = 80, message = "Name must be 2 to 80 characters")
+	private String driverName;
 
-  
-    public long getLicenseNo() {
-        return licenseNo;
-    }
+	@NotNull(message = "Age is required")
+	@Min(value = 18, message = "Driver must be at least 18 years old")
+	@Max(value = 80, message = "Enter a valid age")
+	private Integer age;
 
-    public void setLicenseNo(long licenseNo) {
-        this.licenseNo = licenseNo;
-    }
+	@Min(value = 1000000000L, message = "Enter a valid 10-digit mobile number")
+	@Max(value = 999999999999L, message = "Enter a valid mobile number")
+	private long mobileNo;
 
-    public String getUpiID() {
-        return upiID;
-    }
+	@NotBlank(message = "Gender is required")
+	private String gender;
 
-    public void setUpiID(String upiID) {
-        this.upiID = upiID;
-    }
+	@NotBlank(message = "Email address is required")
+	@Email(message = "Enter a valid email address")
+	private String mailId;
 
-    public String getDriverName() {
-        return driverName;
-    }
+	@NotBlank(message = "Vehicle name is required")
+	private String vehicleName;
 
-    public void setDriverName(String driverName) {
-        this.driverName = driverName;
-    }
+	@NotBlank(message = "Vehicle registration number is required")
+	private String vehicleNo;
 
-    public Integer getAge() {
-        return age;
-    }
+	@NotBlank(message = "Vehicle type is required")
+	private String vehicleType;
 
-    public void setAge(Integer age) {
-        this.age = age;
-    }
+	@NotBlank(message = "Vehicle model is required")
+	private String model;
 
-    public long getMobileNo() {
-        return mobileNo;
-    }
+	@NotNull(message = "Vehicle capacity is required")
+	@Min(value = 1, message = "Capacity must be at least 1")
+	@Max(value = 12, message = "Capacity cannot exceed 12")
+	private Integer vehicleCapacity;
 
-    public void setMobileNo(long mobileNo) {
-        this.mobileNo = mobileNo;
-    }
+	private String latitude;
+	private String longitude;
+	private String city;
 
-    public String getGender() {
-        return gender;
-    }
+	@NotNull(message = "Price per KM is required")
+	@Min(value = 1, message = "Price per KM must be positive")
+	private Integer pricePerKM;
 
-    public void setGender(String gender) {
-        this.gender = gender;
-    }
+	@Min(value = 10, message = "Average speed must be at least 10 km/h")
+	private int averageSpeed = 35;
 
-    public String getMailId() {
-        return mailId;
-    }
+	@NotBlank(message = "Password is required")
+	@Size(min = 6, max = 100, message = "Password must be at least 6 characters")
+	private String password;
 
-    public void setMailId(String mailId) {
-        this.mailId = mailId;
-    }
+	public RegisterDriverVehicleDTO() {
+		super();
+	}
 
-    public String getVehicleName() {
-        return vehicleName;
-    }
+	public Long getLicenseNo() {
+		return licenseNo;
+	}
 
-    public void setVehicleName(String vehicleName) {
-        this.vehicleName = vehicleName;
-    }
+	public void setLicenseNo(Long licenseNo) {
+		this.licenseNo = licenseNo;
+	}
 
-    public String getVehicleNo() {
-        return vehicleNo;
-    }
+	public String getUpiID() {
+		return upiID;
+	}
 
-    public void setVehicleNo(String vehicleNo) {
-        this.vehicleNo = vehicleNo;
-    }
+	public void setUpiID(String upiID) {
+		this.upiID = upiID;
+	}
 
-    public String getVehicleType() {
-        return vehicleType;
-    }
+	public String getDriverName() {
+		return driverName;
+	}
 
-    public void setVehicleType(String vehicleType) {
-        this.vehicleType = vehicleType;
-    }
+	public void setDriverName(String driverName) {
+		this.driverName = driverName;
+	}
 
-    public String getModel() {
-        return model;
-    }
+	public Integer getAge() {
+		return age;
+	}
 
-    public void setModel(String model) {
-        this.model = model;
-    }
+	public void setAge(Integer age) {
+		this.age = age;
+	}
 
-    public Integer getVehicleCapacity() {
-        return vehicleCapacity;
-    }
+	public long getMobileNo() {
+		return mobileNo;
+	}
 
-    public void setVehicleCapacity(Integer vehicleCapacity) {
-        this.vehicleCapacity = vehicleCapacity;
-    }
+	public void setMobileNo(long mobileNo) {
+		this.mobileNo = mobileNo;
+	}
 
-    public String getLatitude() {
-        return latitude;
-    }
+	public String getGender() {
+		return gender;
+	}
 
-    public void setLatitude(String latitude) {
-        this.latitude = latitude;
-    }
+	public void setGender(String gender) {
+		this.gender = gender;
+	}
 
-    public String getLongitude() {
-        return longitude;
-    }
+	public String getMailId() {
+		return mailId;
+	}
 
-    public void setLongitude(String longitude) {
-        this.longitude = longitude;
-    }
+	public void setMailId(String mailId) {
+		this.mailId = mailId;
+	}
 
-    public Integer getPricePerKM() {
-        return pricePerKM;
-    }
+	public String getVehicleName() {
+		return vehicleName;
+	}
 
-    public void setPricePerKM(Integer pricePerKM) {
-        this.pricePerKM = pricePerKM;
-    }
+	public void setVehicleName(String vehicleName) {
+		this.vehicleName = vehicleName;
+	}
 
-    @Override
-    public String toString() {
-        return "RegisterDriverVehicleDTO [licenseNo=" + licenseNo + ", upiID=" + upiID + ", driverName=" + driverName
-                + ", age=" + age + ", mobileNo=" + mobileNo + ", gender=" + gender + ", mailId=" + mailId
-                + ", vehicleName=" + vehicleName + ", vehicleNo=" + vehicleNo + ", vehicleType=" + vehicleType
-                + ", model=" + model + ", vehicleCapacity=" + vehicleCapacity + ", latitude=" + latitude
-                + ", longitude=" + longitude + ", pricePerKM=" + pricePerKM + "]";
-    }
+	public String getVehicleNo() {
+		return vehicleNo;
+	}
+
+	public void setVehicleNo(String vehicleNo) {
+		this.vehicleNo = vehicleNo;
+	}
+
+	public String getVehicleType() {
+		return vehicleType;
+	}
+
+	public void setVehicleType(String vehicleType) {
+		this.vehicleType = vehicleType;
+	}
+
+	public String getModel() {
+		return model;
+	}
+
+	public void setModel(String model) {
+		this.model = model;
+	}
+
+	public Integer getVehicleCapacity() {
+		return vehicleCapacity;
+	}
+
+	public void setVehicleCapacity(Integer vehicleCapacity) {
+		this.vehicleCapacity = vehicleCapacity;
+	}
+
+	public String getLatitude() {
+		return latitude;
+	}
+
+	public void setLatitude(String latitude) {
+		this.latitude = latitude;
+	}
+
+	public String getLongitude() {
+		return longitude;
+	}
+
+	public void setLongitude(String longitude) {
+		this.longitude = longitude;
+	}
+
+	public String getCity() {
+		return city;
+	}
+
+	public void setCity(String city) {
+		this.city = city;
+	}
+
+	public Integer getPricePerKM() {
+		return pricePerKM;
+	}
+
+	public void setPricePerKM(Integer pricePerKM) {
+		this.pricePerKM = pricePerKM;
+	}
 
 	public int getAverageSpeed() {
 		return averageSpeed;
@@ -166,43 +207,11 @@ public class RegisterDriverVehicleDTO {
 		this.averageSpeed = averageSpeed;
 	}
 
-	public void setLicenseNo(Long licenseNo) {
-		this.licenseNo = licenseNo;
-	}
-
-	public RegisterDriverVehicleDTO(Long licenseNo, String upiID, String driverName, Integer age, long mobileNo,
-			String gender, String mailId, String vehicleName, String vehicleNo, String vehicleType, String model,
-			Integer vehicleCapacity, String latitude, String longitude, Integer pricePerKM, int averageSpeed,
-			String password) {
-		super();
-		this.licenseNo = licenseNo;
-		this.upiID = upiID;
-		this.driverName = driverName;
-		this.age = age;
-		this.mobileNo = mobileNo;
-		this.gender = gender;
-		this.mailId = mailId;
-		this.vehicleName = vehicleName;
-		this.vehicleNo = vehicleNo;
-		this.vehicleType = vehicleType;
-		this.model = model;
-		this.vehicleCapacity = vehicleCapacity;
-		this.latitude = latitude;
-		this.longitude = longitude;
-		this.pricePerKM = pricePerKM;
-		this.averageSpeed = averageSpeed;
-		this.password=password;
-	}
-
-
 	public String getPassword() {
 		return password;
 	}
 
-
 	public void setPassword(String password) {
 		this.password = password;
 	}
-    
 }
-

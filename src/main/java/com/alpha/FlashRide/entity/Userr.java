@@ -1,5 +1,7 @@
 package com.alpha.FlashRide.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -10,8 +12,15 @@ public class Userr {
 	@Id
 	@GeneratedValue(strategy = GenerationType.AUTO)
 	private int id;
+
+	@Column(nullable = false, unique = true)
 	private long mobno;
+
+	@JsonIgnore
+	@Column(nullable = false)
 	private String password;
+
+	@Column(nullable = false)
 	private String role;
 
 	public Userr(long mobno, String password, String role) {
@@ -57,4 +66,8 @@ public class Userr {
 		this.role = role;
 	}
 
+	@Override
+	public String toString() {
+		return "Userr [id=" + id + ", mobno=" + mobno + ", role=" + role + "]";
+	}
 }

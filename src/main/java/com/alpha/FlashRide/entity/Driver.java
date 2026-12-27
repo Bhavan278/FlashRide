@@ -3,17 +3,15 @@ package com.alpha.FlashRide.entity;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.hibernate.annotations.Cascade;
-
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 
@@ -26,13 +24,17 @@ public class Driver {
 	private long licenseNo;
 	private String upiid;
 	private String name;
-	private String status = "Available";
+	private String status = "AVAILABLE";
 	private int age;
+
+	@Column(unique = true)
 	private Long mobileno;
+
 	private String gender;
 	private String mailid;
 
 	@OneToOne
+	@JsonIgnore
 	private Userr userr;
 
 	@OneToOne(mappedBy = "driver", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -42,6 +44,14 @@ public class Driver {
 	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
 	@JsonIgnore
 	private List<Booking> bookings = new ArrayList<>();
+
+	public int getId() {
+		return id;
+	}
+
+	public void setId(int id) {
+		this.id = id;
+	}
 
 	public long getLicenseNo() {
 		return licenseNo;
@@ -153,9 +163,7 @@ public class Driver {
 
 	@Override
 	public String toString() {
-		return "Driver [id=" + id + ", licenseNo=" + licenseNo + ", upiid=" + upiid + ", name=" + name + ", status="
-				+ status + ", age=" + age + ", mobileno=" + mobileno + ", gender=" + gender + ", mailid=" + mailid
-				+ ", vehicle=" + vehicle + ", bookinglist=" + bookings + "]";
+		return "Driver [id=" + id + ", name=" + name + ", status=" + status + ", mobileno=" + mobileno + ", mailid="
+				+ mailid + "]";
 	}
-
 }

@@ -1,10 +1,12 @@
 package com.alpha.FlashRide.exception;
 
-public class CustomerNotFoundException extends RuntimeException{
+public class CustomerNotFoundException extends RuntimeException {
 
 	public CustomerNotFoundException() {
-		super();
+		super("Customer not found");
 	}
 
-	
+	public CustomerNotFoundException(String message) {
+		super(message);
+	}
 }
