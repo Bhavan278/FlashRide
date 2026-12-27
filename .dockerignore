@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+frontend
+data
+target
+*.md
+*.log
+.mvn/wrapper/maven-wrapper.jar
+mvnw.cmd

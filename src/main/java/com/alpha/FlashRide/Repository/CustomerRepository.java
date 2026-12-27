@@ -10,19 +10,14 @@ import com.alpha.FlashRide.entity.Customer;
 
 import jakarta.transaction.Transactional;
 
-	@Repository
-	public interface CustomerRepository extends JpaRepository<Customer, Integer>{
+@Repository
+public interface CustomerRepository extends JpaRepository<Customer, Integer> {
 
+	@Modifying
+	@Transactional
+	void deleteByMobileNo(long mobileNo);
 
-		@Modifying
-	    @Transactional
-	    void deleteByMobileNo(long mobileNo);
+	Optional<Customer> findByMobileNo(long mobileNo);
 
-	    Optional<Customer> findByMobileNo(long mobileNo);
-
-	   
-	    Customer findByMobileNo(String mobileNo);
-	   
-
-	}
-
+	boolean existsByMobileNo(long mobileNo);
+}

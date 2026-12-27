@@ -1,22 +1,21 @@
 package com.alpha.FlashRide.DTO;
 
-
 import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
 
 import com.alpha.FlashRide.entity.Customer;
 
-
-
 public class AvailableVehiclesDTO {
-	@Autowired
+
 	private Customer c;
-	
 	private double distance;
+	private int durationMinutes;
 	private String sourceLocation;
 	private String destination;
-	
+	private Double sourceLat;
+	private Double sourceLon;
+	private Double destLat;
+	private Double destLon;
+	private boolean estimatedDistance;
 	private List<VehicleDetailsDTO> availableVehicles;
 
 	public Customer getC() {
@@ -35,6 +34,14 @@ public class AvailableVehiclesDTO {
 		this.distance = d;
 	}
 
+	public int getDurationMinutes() {
+		return durationMinutes;
+	}
+
+	public void setDurationMinutes(int durationMinutes) {
+		this.durationMinutes = durationMinutes;
+	}
+
 	public String getSourceLocation() {
 		return sourceLocation;
 	}
@@ -49,6 +56,46 @@ public class AvailableVehiclesDTO {
 
 	public void setDestination(String destination) {
 		this.destination = destination;
+	}
+
+	public Double getSourceLat() {
+		return sourceLat;
+	}
+
+	public void setSourceLat(Double sourceLat) {
+		this.sourceLat = sourceLat;
+	}
+
+	public Double getSourceLon() {
+		return sourceLon;
+	}
+
+	public void setSourceLon(Double sourceLon) {
+		this.sourceLon = sourceLon;
+	}
+
+	public Double getDestLat() {
+		return destLat;
+	}
+
+	public void setDestLat(Double destLat) {
+		this.destLat = destLat;
+	}
+
+	public Double getDestLon() {
+		return destLon;
+	}
+
+	public void setDestLon(Double destLon) {
+		this.destLon = destLon;
+	}
+
+	public boolean isEstimatedDistance() {
+		return estimatedDistance;
+	}
+
+	public void setEstimatedDistance(boolean estimatedDistance) {
+		this.estimatedDistance = estimatedDistance;
 	}
 
 	public List<VehicleDetailsDTO> getAvailableVehicles() {
@@ -72,13 +119,4 @@ public class AvailableVehiclesDTO {
 	public AvailableVehiclesDTO() {
 		super();
 	}
-
-	@Override
-	public String toString() {
-		return "AvailableVehiclesDTO [c=" + c + ", distance=" + distance + ", sourceLocation=" + sourceLocation
-				+ ", destination=" + destination + ", availableVehicles=" + availableVehicles + "]";
-	}
-	
-	
-
 }
