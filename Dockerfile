@@ -7,11 +7,17 @@
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /app
 
+# Retry helper handles Maven Central HTTP 429 rate limits on shared cloud IPs
+# with increasing delays (10s, 20s, 40s, 60s) and official mirror fallback.
+COPY docker/maven-mirror-settings.xml /tmp/maven-mirror-settings.xml
+COPY docker/mvn-retry.sh /usr/local/bin/mvn-retry
+RUN chmod +x /usr/local/bin/mvn-retry
+
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+RUN mvn-retry dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -DskipTests clean package
+RUN mvn-retry -DskipTests clean package
 
 # Stage 2: Minimal non-root Java 21 runtime
 FROM eclipse-temurin:21-jre-alpine
